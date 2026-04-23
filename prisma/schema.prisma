@@ -1,0 +1,66 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Bot {
+  id          String     @id @default(uuid())
+  name        String     // 使用者自定義的暱稱
+  discordTag  String?    // 從 Discord 抓取的真實 Tag (如 Bot#1234)
+  token       String     @unique
+  status      String     @default("OFFLINE")
+  provider    String     @default("GEMINI") // GEMINI, OPENAI
+  settings    String?    @default("{\"mentionOnly\":false,\"showTyping\":true,\"streaming\":true}") // JSON 字串
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  character   Character? @relation(fields: [characterId], references: [id])
+  characterId String?
+
+  memories    Memory[]
+  summaries   ChannelSummary[]
+}
+
+model Character {
+  id               String   @id @default(uuid())
+  name             String
+  systemPrompt     String   // 最終拼接的備用欄位
+  background       String?  @default("")
+  traits           String?  @default("")
+  rules            String?  @default("")
+  exampleDialogues String?  @default("")
+  avatarUrl        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  bots             Bot[]
+}
+
+model Memory {
+  id        String   @id @default(uuid())
+  botId     String
+  channelId String
+  userId    String
+  role      String   // "user" or "model"
+  content   String
+  createdAt DateTime @default(now())
+
+  bot       Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@index([botId, channelId])
+}
+
+model ChannelSummary {
+  id        String   @id @default(uuid())
+  botId     String
+  bot       Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  channelId String
+  content   String   // 對話大綱摘要
+  updatedAt DateTime @updatedAt
+
+  @@unique([botId, channelId])
+}
